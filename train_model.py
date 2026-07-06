@@ -15,7 +15,10 @@ import numpy as np, joblib
 sys.path.insert(0, "."); warnings.filterwarnings("ignore")
 import training.build_dataset as bd
 from poker44_ml.features import chunk_features as base_cf
-from poker44_bump.model_v30 import HandNgramScorer, V30Hybrid, hand_tokens
+try:
+    from poker44_bump.model_v30 import HandNgramScorer, V30Hybrid, hand_tokens
+except ImportError:  # hybrid path unused at BLEND_W=0.0; module not vendored here
+    HandNgramScorer = V30Hybrid = hand_tokens = None
 from sklearn.metrics import average_precision_score, roc_curve
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import ExtraTreesClassifier, HistGradientBoostingClassifier
