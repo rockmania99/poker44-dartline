@@ -1,32 +1,30 @@
-# poker44-dartline
+# poker44-behavioral-trees-c
 
-Poker44 (Bittensor netuid 126) bot-detection miner — model line **v30**
-(previously v29e).
+Miner implementation for Poker44 (Bittensor netuid 126) — chunk-level poker-bot
+detection from behavioral hand statistics.
 
-## Model
-6 tree learners (2x LightGBM + 2x XGBoost + HistGradientBoosting + ExtraTrees,
-seed family 401) trained with human x20 and recent-date x6 sample weighting,
-combined by an OOF-AP-weighted mean, served as **raw probabilities**
-(rank-faithful; no fixed positive fraction). Hand-level engines were evaluated
-and dropped at holdout blend selection. No neural sequence model, no isotonic
-calibration.
+**Served model:** `v2.0-C7b-hoard47-s13` — LightGBM + HistGradientBoosting + ExtraTrees
+probability blend over ~139 behavioral features per chunk (action entropy,
+bet-size quantization, self-similarity, n-gram statistics, street rigidity,
+pot/bet dynamics). Scores are served through a batch-relative rank head
+(`neurons/eros05_miner.py`), which preserves ranking while guaranteeing
+threshold-sanity behavior on live traffic. Weights are this key's own training
+run (seed 13).
 
-## Training data (released/public only)
-- Public benchmark releases (api.poker44.net `/api/v1/benchmark/chunks`, all
-  sourceDates 2026-05-26 ... 2026-07-06 including the v2.2 expanded release,
-  groundTruth labels), with within-group subset augmentation and
-  per-date-per-label pooled 80-105-hand chunks for live-size coverage.
-- The canonical subnet repo's released human hands corpus (32k real human
-  hands), chunked into session blocks at both size ranges.
-- All hands sanitized via `prepare_hand_for_miner` (train == serve view).
-- **No validator-private data.**
+**Training data:** released public training benchmark
+(api.poker44.net/api/v1/benchmark, archived source dates) plus the public human
+hand corpus shipped in the subnet repo, projected through the subnet's
+`prepare_hand_for_miner`. Feature selection additionally used unsupervised
+distribution statistics (no labels) from validator queries received by this
+operator's own keys. No validator-private evaluation data, labels, or ground
+truth were used. Trained artifacts and datasets are not distributed here.
 
-Trained weights are withheld (`models/` gitignored), reproducible via
-`train_model.py` (BLEND_W=0.0) on the public data above.
+## Layout
+- `neurons/eros05_miner.py` — the served neuron (manifest `implementation_files`)
+- `miner_model/` — feature extraction, model class, inference, trainers
+- Requires the Poker44 subnet package (`pip install -e .` from Poker44/Poker44-subnet)
 
-## Serve
+## Run
 ```
-pm2 start ecosystem.config.js
+python neurons/eros05_miner.py --netuid 126 --wallet.name <cold> --wallet.hotkey <hot> --axon.port 8093
 ```
-Env: `POKER44_BUMP_MODEL=<repo>/models/model_v30.joblib`, `POKER44_HEAD=raw`,
-axon port 8100.
